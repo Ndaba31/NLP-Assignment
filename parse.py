@@ -35,8 +35,13 @@ def main():
     # Load parser bundle
     parser = TransitionParser.load(model_path, transition_module.Transition, featureextractor_module.FeatureExtractor)
 
-    # Read sentences from stdin (one sentence per non-empty line)
-    sentences = [line.strip() for line in sys.stdin if line.strip()]
+    # Read sentences from stdin or from input path when provided
+    if len(sys.argv) >= 3:
+        input_path = sys.argv[2]
+        with open(input_path, "r", encoding="utf-8") as f:
+            sentences = [line.strip() for line in f if line.strip()]
+    else:
+        sentences = [line.strip() for line in sys.stdin if line.strip()]
 
     # If NLTK resources needed, attempt to import and download quietly
     try:
@@ -47,13 +52,19 @@ def main():
     depgraphs = [DependencyGraph.from_sentence(s) for s in sentences]
     results = parser.parse(depgraphs)
 
-    # Use a simple loop to write to stdout to ensure correct CoNLL formatting
+    output_path = sys.argv[3] if len(sys.argv) >= 4 else None
+    if output_path:
+        out_file = open(output_path, "w", encoding="utf-8")
+    else:
+        out_file = sys.stdout
+
     for dg in results:
-        # Crucial: Must use 10 for the CoNLL-X format 
-        conll_output = dg.to_conll(10) 
-        sys.stdout.write(conll_output)
-        # Ensure there is exactly one blank line between sentences
-        sys.stdout.write('\n')
+        conll_output = dg.to_conll(10)
+        out_file.write(conll_output)
+        out_file.write("\n")
+
+    if output_path:
+        out_file.close()
 
 
 if __name__ == "__main__":
